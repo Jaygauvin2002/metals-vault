@@ -246,6 +246,8 @@
   .sprow .nm{flex:1;font-weight:600;color:var(--mut)}
   .sprow .pr{font-weight:700;font-variant-numeric:tabular-nums}
   .sprow .chg{min-width:72px;text-align:right;font-size:12.5px;font-weight:700}
+  .sprow{cursor:pointer} .sprow:active{background:rgba(255,255,255,.06)}
+  .sprow .go{color:var(--mut2);font-size:20px;line-height:1;margin-left:2px}
 
   /* ---- sections repliables ---- */
   details.more{margin:0 0 14px;border:1px solid var(--line2);border-radius:13px;background:var(--bg2)}
@@ -545,7 +547,7 @@
 /* ============================================================
    Metals Vault — logique (vanilla JS, fichier unique)
    ============================================================ */
-const APP_VERSION = 'v55';
+const APP_VERSION = 'v56';
 const K = { inv:'mv_investments', snap:'mv_snapshots', last:'mv_lastPrices', fx:'mv_fx', cur:'mv_currency' };
 // Clés dont un changement déclenche une synchro cloud (les snapshots voyagent avec, sans déclencher à chaque prix)
 const SYNC_KEYS = [K.inv, K.cur, 'mv_histKey'];
@@ -768,7 +770,8 @@ function renderSpots(){
   host.innerHTML=METAL_ORDER.map(m=>{ const price=spotUsd(m), ch=metalDayChange(m);
     const pr=price>0?fmtMoney(price,{digits:price<5?3:price<50?2:0}):(loading?'<span class="skel"></span>':'—');
     const chg=ch!=null?`<span class="chg ${ch>=0?'up':'down'}">${ch>=0?'▲':'▼'} ${fmtNum(Math.abs(ch),2)} %</span>`:'<span class="chg flat">—</span>';
-    return `<div class="sprow"><span class="d" style="background:${METALS[m].c}"></span><span class="nm">${METALS[m].name}</span><span class="pr">${pr}</span>${chg}</div>`; }).join('');
+    return `<div class="sprow" data-metal="${m}"><span class="d" style="background:${METALS[m].c}"></span><span class="nm">${METALS[m].name}</span><span class="pr">${pr}</span>${chg}<span class="go">›</span></div>`; }).join('');
+  host.querySelectorAll('.sprow').forEach(r=>r.addEventListener('click',()=>{ histSeries=r.dataset.metal; switchTab('hist'); }));
 }
 
 function renderSparkValue(){
@@ -1128,7 +1131,8 @@ function renderRangeChips(){
 // Séries : « Mon portefeuille » + les métaux détenus (tous si aucun)
 function renderSeriesSeg(){
   const held=METAL_ORDER.filter(m=>metalTotals(m).qty>0);
-  const list=[{k:'value',lbl:'Mon portefeuille'}].concat((held.length?held:METAL_ORDER).map(m=>({k:m,lbl:METALS[m].name})));
+  const shown=(held.length?held:METAL_ORDER).slice(); if(METALS[histSeries]&&!shown.includes(histSeries)) shown.push(histSeries);
+  const list=[{k:'value',lbl:'Mon portefeuille'}].concat(METAL_ORDER.filter(m=>shown.includes(m)).map(m=>({k:m,lbl:METALS[m].name})));
   if(!list.some(x=>x.k===histSeries)) histSeries='value';
   const seg=$('#seriesSeg');
   seg.innerHTML=list.map(x=>`<button data-s="${x.k}" class="${x.k===histSeries?'on':''}">${x.lbl}</button>`).join('');
@@ -1147,7 +1151,7 @@ function parseYmd(x){ const a=String(x).split('-').map(Number); return new Date(
 function addDays(x,n){ const d=parseYmd(x); d.setDate(d.getDate()+n); return ymd(d); }
 function utcTs(x,endOfDay){ const a=String(x).split('-').map(Number); return Math.floor(Date.UTC(a[0],a[1]-1,a[2],endOfDay?23:0,endOfDay?59:0,endOfDay?59:0)/1000); }
 function firstPurchaseDay(){ let f=''; for(const p of state.investments){ const d=p.date||''; if(/^\d{4}-\d\d-\d\d$/.test(d)&&(!f||d<f)) f=d; } return f; }
-function histMetals(){ const h=METAL_ORDER.filter(m=>state.investments.some(p=>p.metal===m)); return h.length?h:['XAU','XAG']; }
+function histMetals(){ return METAL_ORDER; }   // les 5 métaux : graphiques disponibles depuis « Cours du jour »
 async function goldHistory(key,m,start,end){
   const u='https://api.gold-api.com/history?symbol='+m+'&startTimestamp='+utcTs(start)+'&endTimestamp='+utcTs(end,true)+'&groupBy=day&aggregation=avg&orderBy=asc';
   const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),25000);
@@ -1163,7 +1167,7 @@ async function goldHistory(key,m,start,end){
 async function syncPriceHistory(force){
   const key=load(MP_KEY,''); if(!key||histSyncing||!navigator.onLine) return;
   const today=todayStr(), yest=addDays(today,-1), first=firstPurchaseDay();
-  const floor=addDays(today,-3650), want=first?(first<floor?floor:first):addDays(today,-365);
+  const floor=addDays(today,-3650), oneYear=addDays(today,-365), want=first&&first<oneYear?(first<floor?floor:first):oneYear;
   const stale=force||Date.now()-(priceHist.at||0)>6*3600e3, jobs=[];
   for(const m of histMetals()){ const c=priceHist.cov[m];
     if(!c) jobs.push([m,want,yest]);
