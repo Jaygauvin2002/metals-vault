@@ -422,7 +422,7 @@
       </div>
       <h2 class="sec">Cours historiques</h2>
       <div class="card">
-        <div class="set-row"><div class="mid"><div class="t">Historique gold-api.com</div><div class="d" id="histStatus"></div></div><button class="btn sm" id="histReload">Recharger</button></div>
+        <div class="set-row"><div class="mid"><div class="t">Historique gold-api.com</div><div class="d" id="histStatus"></div></div></div>
       </div>
       <h2 class="sec">Affichage</h2>
       <div class="card">
@@ -543,7 +543,7 @@
 /* ============================================================
    Metals Vault — logique (vanilla JS, fichier unique)
    ============================================================ */
-const APP_VERSION = 'v58';
+const APP_VERSION = 'v59';
 const K = { inv:'mv_investments', snap:'mv_snapshots', last:'mv_lastPrices', fx:'mv_fx', cur:'mv_currency' };
 // Clés dont un changement déclenche une synchro cloud (les snapshots voyagent avec, sans déclencher à chaque prix)
 const SYNC_KEYS = [K.inv, K.cur, 'mv_histKey'];
@@ -1167,7 +1167,7 @@ async function syncPriceHistory(force){
   const key=histKey(); if(!key||histSyncing||!navigator.onLine) return;
   const today=todayStr(), yest=addDays(today,-1), first=firstPurchaseDay();
   const floor=addDays(today,-3650), oneYear=addDays(today,-365), want=first&&first<oneYear?(first<floor?floor:first):oneYear;
-  const stale=force||Date.now()-(priceHist.at||0)>6*3600e3, jobs=[];
+  const stale=force||priceHist.day!==today, jobs=[];   // une seule mise à jour par jour
   for(const m of histMetals()){ const c=priceHist.cov[m];
     if(!c) jobs.push([m,want,yest]);
     else{ if(want<c.from) jobs.push([m,want,addDays(c.from,-1)]);
@@ -1177,7 +1177,7 @@ async function syncPriceHistory(force){
   try{ for(const [m,a,b] of jobs.slice(0,8)){ if(a>b) continue; await goldHistory(key,m,a,b);
       const c=priceHist.cov[m]||(priceHist.cov[m]={from:a,to:b}); if(a<c.from) c.from=a; if(b>c.to) c.to=b; } }
   catch(e){ priceHist.err=String(e&&e.message||e).slice(0,160); }
-  finally{ priceHist.at=Date.now(); save(HIST_KEY,priceHist); histSyncing=false; renderSettings(); renderHistory(); renderSparkValue(); }
+  finally{ priceHist.at=Date.now(); priceHist.day=todayStr(); save(HIST_KEY,priceHist); histSyncing=false; renderSettings(); renderHistory(); renderSparkValue(); }
 }
 // Quantité et coût détenus par métal à une date donnée
 function positionOn(day){ const r={};
@@ -1454,7 +1454,7 @@ $('#delPos').addEventListener('click',()=>{ const id=editId;
 
 function setCurrency(c){ state.currency=c; save(K.cur,c); ['#totalVal','#investedVal'].forEach(s=>$(s).dataset.raw=''); renderAll(); }
 $('#curSelect').addEventListener('change',e=>setCurrency(e.target.value));
-$('#histReload').addEventListener('click',()=>syncPriceHistory(true));
+
 
 let cfCb=null;
 function confirmDialog(title,msg,cb){ $('#cfTitle').textContent=title; $('#cfMsg').textContent=msg; cfCb=cb; openSheet($('#confirmSheet')); }
