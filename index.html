@@ -67,7 +67,7 @@
   .brand .logo svg{display:block;width:100%;height:100%}
   .brand small{display:block;font-weight:500;font-size:11px;color:var(--mut);letter-spacing:.3px}
   .top .spacer{flex:1}
-  .iconbtn{width:38px;height:38px;border-radius:12px;background:var(--surf);border:1px solid var(--line);
+  .iconbtn{width:42px;height:42px;border-radius:12px;background:var(--surf);border:1px solid var(--line);
     display:grid;place-items:center;font-size:17px;color:var(--mut);flex:0 0 auto;transition:transform .1s}
   .iconbtn:active{transform:scale(.9)}
   .iconbtn.spin{animation:spin .7s linear infinite}
@@ -142,7 +142,6 @@
   .poslist{background:linear-gradient(180deg,var(--surf),var(--bg2));border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
   .pos{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s}
   .pos:last-child{border-bottom:0}
-  .pos:hover{background:rgba(255,255,255,.03)}
   .pos:active{background:rgba(255,255,255,.05)}
   .pos .badge{width:36px;height:36px;font-size:13px}
   .pos .mid{flex:1;min-width:0}
@@ -194,8 +193,8 @@
     padding-top:6px;padding-bottom:env(safe-area-inset-bottom,8px);
     background:#0b1020;border-top:1px solid var(--line2)}
   nav.tabs button{flex:1;min-width:0;background:none;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:4px;padding:6px 1px;color:var(--mut);font-size:10px;font-weight:600;line-height:1;letter-spacing:0;white-space:nowrap;transition:color .15s;position:relative}
-  nav.tabs button .ic{font-size:19px;line-height:1;transition:transform .15s}
+    gap:4px;padding:6px 1px;color:var(--mut);font-size:11px;font-weight:600;line-height:1;letter-spacing:0;white-space:nowrap;transition:color .15s;position:relative}
+  nav.tabs button .ic{font-size:21px;line-height:1;transition:transform .15s}
   nav.tabs button.active{color:var(--tx)}
   nav.tabs button.active .ic{transform:translateY(-1px) scale(1.06)}
   nav.tabs button.active::before{content:"";position:absolute;top:5px;width:24px;height:3px;border-radius:3px;background:linear-gradient(90deg,#f5d67a,#e69a5c)}
@@ -278,9 +277,8 @@
   .muted{color:var(--mut)} .center{text-align:center} .tnum{font-variant-numeric:tabular-nums}
   a{color:var(--accent)}
   .file-in{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-  .facgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:4px}
+  .facgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:4px}
   .faccard{background:linear-gradient(180deg,var(--surf),var(--bg2));border:1px solid var(--line);border-radius:15px;overflow:hidden;display:flex;flex-direction:column;transition:transform .1s,border-color .15s}
-  .faccard:hover{border-color:var(--line2);transform:translateY(-2px)}
   .faccard .thumb{aspect-ratio:4/3;background:var(--bg2);display:grid;place-items:center;overflow:hidden;cursor:pointer;position:relative}
   .faccard .thumb img{width:100%;height:100%;object-fit:cover;display:block}
   .faccard .thumb .doc{font-size:34px;color:var(--mut)}
@@ -314,7 +312,7 @@
   .media-tile .x{position:absolute;top:3px;right:3px;width:21px;height:21px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:14px;font-weight:800;display:grid;place-items:center;cursor:pointer;line-height:1}
   .media-tile .x:hover{background:var(--down)}
   .media-add{width:78px;height:78px;border-radius:13px;flex:0 0 auto;border:1.5px dashed var(--line2);background:var(--bg2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:26px;color:var(--mut);cursor:pointer;transition:.15s;line-height:1}
-  .media-add:hover,.media-add:focus{border-color:var(--accent);color:var(--accent);outline:none}
+  .media-add:focus{border-color:var(--accent);color:var(--accent);outline:none}
   .media-add .mini-lbl{font-size:9px;font-weight:700;letter-spacing:.2px}
   .detrow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
   .detrow input{min-width:0}
@@ -329,37 +327,16 @@
   .det-view .r .v{color:var(--tx);font-weight:600;text-align:right;word-break:break-word}
   .hcol{min-width:0}
 
-  /* ============ MODE BUREAU (Mac) ============ */
-  @media(min-width:900px){
-    body{background:
-      radial-gradient(120% 60% at 100% 0%, #12203f 0%, rgba(18,32,63,0) 55%),
-      radial-gradient(120% 60% at 0% 0%, #1a1330 0%, rgba(26,19,48,0) 50%),
-      #05070f}
-    #app{max-width:1900px;height:100dvh;display:grid;
-      grid-template-columns:250px 1fr;grid-template-rows:auto 1fr;
-      grid-template-areas:"top top" "nav main";
-      border-left:1px solid var(--line);border-right:1px solid var(--line);
-      box-shadow:0 0 80px rgba(0,0,0,.5)}
-    .topbar{grid-area:top;border-bottom:1px solid var(--line)}
-    header.top{position:static}
-    main{grid-area:main;padding:14px 30px 40px}
-    /* barre latérale */
-    nav.tabs{position:static;transform:none;max-width:none;width:auto;grid-area:nav;flex-direction:column;height:auto;align-items:stretch;justify-content:flex-start;
-      gap:3px;padding:16px 12px;border-top:0;border-right:1px solid var(--line);
-      background:rgba(0,0,0,.12);backdrop-filter:none;-webkit-backdrop-filter:none}
-    nav.tabs button{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:13px;
-      padding:11px 14px;border-radius:11px;font-size:14px;letter-spacing:0}
-    nav.tabs button .ic{font-size:18px;width:22px;text-align:center}
-    nav.tabs button:hover{color:var(--tx);background:rgba(255,255,255,.045)}
-    nav.tabs button.active{background:var(--surf2);color:var(--tx)}
-    nav.tabs button.active .ic{transform:none}
-    nav.tabs button.active::before{display:none}
-    /* toutes les vues : largeur de lecture confortable, centrée */
-    #view-home,#view-pos,#view-hist,#view-set{max-width:820px;margin:0 auto}
-    #view-fact{max-width:1040px;margin:0 auto}
-    .hero .total{font-size:46px}
-    .iconbtn:hover,.chip:hover{border-color:var(--line2)}
-  }
+  /* ============ iPhone : tactile ============ */
+  button,.pos,.hrow,.faccard .thumb,nav.tabs button{touch-action:manipulation}
+  .pos:active,.hrow:active{background:rgba(255,255,255,.06)}
+  .faccard:active{transform:scale(.98)}
+  .btn{min-height:48px} .btn.sm{min-height:40px}
+  .seg button{min-height:46px}
+  .chips button{min-height:38px}
+  .sheet{overscroll-behavior:contain}
+  .field input[type=date]{-webkit-appearance:none;appearance:none;min-height:50px;text-align:left}
+  .field input[type=date]::-webkit-date-and-time-value{text-align:left}
 </style>
 </head>
 <body>
@@ -368,8 +345,8 @@
     <header class="top">
       <div class="brand"><span class="logo"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lgbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17233f"/><stop offset="1" stop-color="#090e1c"/></linearGradient></defs><rect width="48" height="48" fill="url(#lgbg)"/><circle cx="24" cy="24" r="15.5" fill="none" stroke="#f2cf6a" stroke-width="3"/><circle cx="24" cy="24" r="11.4" fill="#0c1326" stroke="#c4863c" stroke-width="1"/><g stroke="#f2cf6a" stroke-width="2.6" stroke-linecap="round"><line x1="24" y1="24" x2="24" y2="15.2"/><line x1="24" y1="24" x2="31.6" y2="28.4"/><line x1="24" y1="24" x2="16.4" y2="28.4"/></g><g fill="#ffe8a6"><circle cx="24" cy="14.6" r="2.7"/><circle cx="32" cy="28.9" r="2.7"/><circle cx="16" cy="28.9" r="2.7"/></g><circle cx="24" cy="24" r="3.4" fill="#f2cf6a"/></svg></span><div>Metals&nbsp;Vault<small><span class="status" id="statusChip"><span class="dot"></span><span id="statusText">—</span></span></small></div></div>
       <span class="spacer"></span>
-      <button class="iconbtn" id="refreshBtn" title="Rafraîchir (R)" aria-label="Rafraîchir les prix">↻</button>
-      <button class="iconbtn add" id="addBtn" title="Ajouter un achat (N)" aria-label="Ajouter un achat">＋</button>
+      <button class="iconbtn" id="refreshBtn" aria-label="Rafraîchir les prix">↻</button>
+      <button class="iconbtn add" id="addBtn" aria-label="Ajouter un achat">＋</button>
     </header>
   </div>
 
@@ -473,21 +450,21 @@
   <h3 id="posSheetTitle">Ajouter un achat</h3>
   <div class="field" id="typeWrap" style="display:none"><label>Type</label><div class="seg" id="typeSeg"><button data-t="buy">Achat</button><button data-t="sell">Vente</button></div></div>
   <div class="field"><label>Métal</label><div class="seg" id="metalSeg"><button data-m="XAU">Or</button><button data-m="XAG">Argent</button><button data-m="XPT">Platine</button><button data-m="XPD">Palladium</button><button data-m="HG">Cuivre</button></div></div>
+  <div class="field"><label id="fQtyLbl">Poids par pièce</label>
+    <div style="display:flex;gap:8px"><input id="fQty" type="number" inputmode="decimal" step="any" placeholder="ex. 1" style="flex:1;min-width:0"><select id="fUnit" style="width:84px"><option value="oz">oz</option><option value="g">g</option><option value="kg">kg</option></select></div></div>
   <div class="two">
-    <div class="field"><label id="fQtyLbl">Poids par pièce</label>
-      <div style="display:flex;gap:8px"><input id="fQty" type="number" inputmode="decimal" step="any" placeholder="0" style="flex:1;min-width:0"><select id="fUnit" style="width:70px"><option value="oz">oz</option><option value="g">g</option><option value="kg">kg</option></select></div></div>
-    <div class="field"><label>Nombre de pièces</label>
+    <div class="field"><label>Pièces</label>
       <input id="fPieces" type="number" inputmode="numeric" step="1" min="1" placeholder="1"></div>
+    <div class="field"><label id="fDateLbl">Date d'achat</label><input id="fDate" type="date"></div>
   </div>
   <div class="field"><label id="fPriceLbl">Prix total payé</label>
-    <div style="display:flex;gap:8px"><input id="fPrice" type="number" inputmode="decimal" step="any" placeholder="0" style="flex:1;min-width:0"><select id="fCur" style="width:78px"></select></div></div>
-  <div class="field"><label id="fDateLbl">Date d'achat</label><input id="fDate" type="date"></div>
+    <div style="display:flex;gap:8px"><input id="fPrice" type="number" inputmode="decimal" step="any" placeholder="0" style="flex:1;min-width:0"><select id="fCur" style="width:84px"></select></div></div>
   <div class="calc" id="posCalc" style="display:none"></div>
   <details class="more" id="posMore">
     <summary>Plus de détails <span class="hint">note, photos, facture, n° de série</span></summary>
     <div class="inner">
       <div class="field"><label>Note</label><input id="fNote" type="text" placeholder="ex. Maple Leaf, lingot PAMP…"></div>
-      <div class="field"><label>Photos du produit <span class="hint">(clic, ⌘V ou glisser-déposer)</span></label>
+      <div class="field"><label>Photos du produit</label>
         <div class="media-grid" id="posMediaGrid"></div></div>
       <div class="field"><label>Factures <span class="hint">(photo ou PDF)</span></label>
         <div class="facchips" id="posFacChips"></div>
@@ -560,7 +537,7 @@
 /* ============================================================
    Metals Vault — logique (vanilla JS, fichier unique)
    ============================================================ */
-const APP_VERSION = 'v52';
+const APP_VERSION = 'v53';
 const K = { inv:'mv_investments', snap:'mv_snapshots', last:'mv_lastPrices', fx:'mv_fx', cur:'mv_currency' };
 // Clés dont un changement déclenche une synchro cloud (les snapshots voyagent avec, sans déclencher à chaque prix)
 const SYNC_KEYS = [K.inv, K.cur];
@@ -976,6 +953,9 @@ $('#lbPrev').addEventListener('click',e=>{ e.stopPropagation(); lbStep(-1); });
 $('#lbNext').addEventListener('click',e=>{ e.stopPropagation(); lbStep(1); });
 $('#lbImg').addEventListener('click',e=>e.stopPropagation());
 $('#lightbox').addEventListener('click',closeLightbox);
+(function(){ let x0=null; const lb=$('#lightbox');
+  lb.addEventListener('touchstart',e=>{ x0=e.touches[0].clientX; },{passive:true});
+  lb.addEventListener('touchend',e=>{ if(x0==null) return; const dx=e.changedTouches[0].clientX-x0; x0=null; if(Math.abs(dx)>50) lbStep(dx<0?1:-1); },{passive:true}); })();
 document.addEventListener('keydown',e=>{ if(!$('#lightbox').classList.contains('on')) return;
   if(e.key==='Escape'){ e.preventDefault(); closeLightbox(); }
   else if(e.key==='ArrowLeft'){ e.preventDefault(); lbStep(-1); }
@@ -1101,7 +1081,7 @@ function renderPosMedia(){
     html+=`<div class="media-tile">${inner}<span class="x" data-rmph="${iv.id}" title="Retirer">×</span></div>`; }
   posStagedPhotos.forEach((f,i)=>{
     html+=`<div class="media-tile"><img src="${fileUrl(f)}" alt=""><span class="badge2">NOUV.</span><span class="x" data-rmst="${i}" title="Retirer">×</span></div>`; });
-  html+=`<div class="media-add" id="posMediaAdd" tabindex="0" title="Ajouter : clic, ⌘V ou glisser-déposer">+<span class="mini-lbl">photo</span></div>`;
+  html+=`<div class="media-add" id="posMediaAdd" tabindex="0">+<span class="mini-lbl">photo</span></div>`;
   grid.innerHTML=html;
   $$('[data-rmph]',grid).forEach(el=>el.addEventListener('click',()=>{ posRemovedPhotoIds.push(el.dataset.rmph); renderPosMedia(); }));
   $$('[data-rmst]',grid).forEach(el=>el.addEventListener('click',()=>{ posStagedPhotos.splice(+el.dataset.rmst,1); renderPosMedia(); }));
@@ -1338,7 +1318,6 @@ function openPosSheet(id){
     more.open=false;
   }
   updatePosUI(); renderPosFacChips(); renderPosMedia(); openSheet($('#posSheet'));
-  if(matchMedia('(hover:hover)').matches) setTimeout(()=>{ try{ $('#fQty').focus(); }catch(e){} },330);
 }
 $('#savePos').addEventListener('click',()=>{
   const e=readPosInputs();
@@ -1387,7 +1366,7 @@ function switchTab(name){
 }
 $$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 
-/* ---- raccourcis clavier (bureau) ---- */
+/* ---- clavier : Échap / Entrée dans les fenêtres ---- */
 document.addEventListener('keydown',(e)=>{
   if(e.key==='Escape'){ if(openSheetEl){ e.preventDefault(); closeSheet(); } return; }
   if(openSheetEl){
@@ -1395,12 +1374,6 @@ document.addEventListener('keydown',(e)=>{
       if(sel){ e.preventDefault(); $(sel).click(); } }
     return;
   }
-  const tag=(e.target.tagName||'').toLowerCase();
-  if(tag==='input'||tag==='select'||tag==='textarea'||e.metaKey||e.ctrlKey||e.altKey) return;
-  const tabs=['home','pos','hist','fact','set'], n=parseInt(e.key,10);
-  if(n>=1&&n<=tabs.length){ e.preventDefault(); switchTab(tabs[n-1]); }
-  else if(e.key==='n'||e.key==='N'){ e.preventDefault(); openPosSheet(null); }
-  else if(e.key==='r'||e.key==='R'){ e.preventDefault(); refresh(false); }
 });
 
 /* ---- actions ---- */
