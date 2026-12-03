@@ -422,11 +422,7 @@
       </div>
       <h2 class="sec">Cours historiques</h2>
       <div class="card">
-        <div class="set-row" style="border:0;padding-bottom:8px"><div class="mid"><div class="t">Clé gold-api.com</div><div class="d" id="histStatus"></div></div></div>
-        <div style="display:flex;gap:8px;padding:0 2px 4px">
-          <input id="mpKeyIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="colle ta clé ici" style="flex:1;min-width:0;padding:11px 13px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);color:var(--tx);outline:none;font-size:16px">
-          <button class="btn sm" id="mpKeySave">Enregistrer</button>
-        </div>
+        <div class="set-row"><div class="mid"><div class="t">Historique gold-api.com</div><div class="d" id="histStatus"></div></div><button class="btn sm" id="histReload">Recharger</button></div>
       </div>
       <h2 class="sec">Affichage</h2>
       <div class="card">
@@ -547,7 +543,7 @@
 /* ============================================================
    Metals Vault — logique (vanilla JS, fichier unique)
    ============================================================ */
-const APP_VERSION = 'v56';
+const APP_VERSION = 'v58';
 const K = { inv:'mv_investments', snap:'mv_snapshots', last:'mv_lastPrices', fx:'mv_fx', cur:'mv_currency' };
 // Clés dont un changement déclenche une synchro cloud (les snapshots voyagent avec, sans déclencher à chaque prix)
 const SYNC_KEYS = [K.inv, K.cur, 'mv_histKey'];
@@ -777,7 +773,7 @@ function renderSpots(){
 function renderSparkValue(){
   const wrap=$('#sparkWrap');
   const rec=reconstructedValue();
-  const pts=rec?rec.filter(p=>p.t>=Date.now()-90*86400000).map(p=>p.y):state.snapshots.map(s=>s.v).filter(v=>isFinite(v)&&v>0);
+  const pts=rec?rec.filter(p=>p.t>=Date.now()-90*86400000).map(p=>p.y):[];
   if(pts.length<2){ wrap.innerHTML=''; return; }
   const W=320,H=56,pad=4,min=Math.min(...pts),max=Math.max(...pts),sp=(max-min)||1,n=pts.length;
   const X=i=>pad+i*(W-2*pad)/(n-1), Y=v=>H-pad-(v-min)/sp*(H-2*pad);
@@ -1145,6 +1141,9 @@ const HIST_KEY='mv_hist2', MP_KEY='mv_histKey';
 let priceHist=load(HIST_KEY,null);
 if(!priceHist||typeof priceHist.days!=='object'||typeof priceHist.cov!=='object') priceHist={days:{},cov:{},at:0,err:''};
 let histSyncing=false;
+const HIST_DEFAULT_KEY='92c551f71e578362e159432ad6dc92a29af62b9e66570b0d980d506c957aef81';   // clé gratuite gold-api.com du propriétaire
+function histKey(){ return load(MP_KEY,'')||HIST_DEFAULT_KEY; }
+(function(){ const old=load('mv_mpKey',''); if(old&&/^[0-9a-f]{64}$/i.test(String(old).trim())&&!load(MP_KEY,'')) save(MP_KEY,String(old).trim()); })();
 function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function ymdOf(t){ return ymd(new Date(t)); }
 function parseYmd(x){ const a=String(x).split('-').map(Number); return new Date(a[0],(a[1]||1)-1,a[2]||1,12); }
@@ -1165,7 +1164,7 @@ async function goldHistory(key,m,start,end){
     (priceHist.days[day]||(priceHist.days[day]={}))[m]=v; }
 }
 async function syncPriceHistory(force){
-  const key=load(MP_KEY,''); if(!key||histSyncing||!navigator.onLine) return;
+  const key=histKey(); if(!key||histSyncing||!navigator.onLine) return;
   const today=todayStr(), yest=addDays(today,-1), first=firstPurchaseDay();
   const floor=addDays(today,-3650), oneYear=addDays(today,-365), want=first&&first<oneYear?(first<floor?floor:first):oneYear;
   const stale=force||Date.now()-(priceHist.at||0)>6*3600e3, jobs=[];
@@ -1174,7 +1173,7 @@ async function syncPriceHistory(force){
     else{ if(want<c.from) jobs.push([m,want,addDays(c.from,-1)]);
       if(c.to<yest&&stale) jobs.push([m,addDays(c.to,1),yest]); } }
   if(!jobs.length) return;
-  histSyncing=true; priceHist.err=''; renderSettings();
+  histSyncing=true; priceHist.err=''; renderSettings(); renderHistory();
   try{ for(const [m,a,b] of jobs.slice(0,8)){ if(a>b) continue; await goldHistory(key,m,a,b);
       const c=priceHist.cov[m]||(priceHist.cov[m]={from:a,to:b}); if(a<c.from) c.from=a; if(b>c.to) c.to=b; } }
   catch(e){ priceHist.err=String(e&&e.message||e).slice(0,160); }
@@ -1190,38 +1189,49 @@ function positionOn(day){ const r={};
 function reconstructedValue(){
   const days=Object.keys(priceHist.days).sort(), first=firstPurchaseDay();
   if(days.length<2||!first) return null;
-  const snapP={}; for(const sn of state.snapshots){ if(sn&&sn.p) snapP[ymdOf(sn.t)]=sn.p; }
   const last={}, out=[];
   const push=(day,prices,t)=>{ const pos=positionOn(day); let v=0,c=0,any=false;
     for(const m in pos){ const o=pos[m]; if(!(o.qty>0)) continue; const pr=prices[m]||last[m]||spotUsd(m); if(!(pr>0)) continue; v+=o.qty*pr; c+=o.cost; any=true; }
     if(any) out.push({t,y:v,c}); };
-  for(const day of days){ const row=Object.assign({},snapP[day]||{},priceHist.days[day]); for(const m in row) if(row[m]>0) last[m]=row[m];
+  for(const day of days){ const row=Object.assign({},priceHist.days[day]); for(const m in row) if(row[m]>0) last[m]=row[m];
     if(day>=first) push(day,row,parseYmd(day).getTime()); }
   const today=todayStr();
   if(days[days.length-1]<today){ const live={}; for(const m of METAL_ORDER){ const sp=spotUsd(m); if(sp>0) live[m]=sp; } push(today,live,Date.now()); }
   return out.length>=2?out:null;
 }
 function metalSeries(m){
-  const map={}; for(const sn of state.snapshots){ if(sn&&sn.p&&sn.p[m]>0) map[ymdOf(sn.t)]=sn.p[m]; }
+  const map={};
   for(const [d,row] of Object.entries(priceHist.days)) if(row&&row[m]>0) map[d]=row[m];
+  if(!Object.keys(map).length) return [];
   delete map[todayStr()];
   const pts=Object.keys(map).sort().map(d=>({t:parseYmd(d).getTime(),y:map[d]}));
   const sp=spotUsd(m); if(sp>0) pts.push({t:Date.now(),y:sp});
   return pts; }
+// Uniquement les cours du marché (jamais les relevés pris à l'ouverture de l'app)
 function seriesPoints(){
-  if(histSeries==='value') return reconstructedValue()||state.snapshots.filter(s=>isFinite(s.v)&&s.v>0).map(s=>({t:s.t,y:s.v}));
+  if(histSeries==='value') return reconstructedValue()||[];
   return metalSeries(histSeries);
+}
+function histBlocker(){   // raison pour laquelle on ne peut pas tracer, ou null
+  const hasData=Object.keys(priceHist.days).length>=2;
+  if(hasData) return null;
+  if(histSyncing) return {msg:'Téléchargement des cours…'};
+  if(priceHist.err) return {msg:'Impossible de charger les cours : '+priceHist.err, btn:'Réessayer', act:()=>syncPriceHistory(true)};
+  if(!navigator.onLine) return {msg:'Hors ligne — les cours se chargeront au retour du réseau.'};
+  return {msg:'Les cours vont se charger…', btn:'Charger maintenant', act:()=>syncPriceHistory(true)};
 }
 function renderHistory(){
   renderSeriesSeg(); renderRangeChips();
+  const note=$('#histNote'), wrap=$('#chartWrap'), bl=histBlocker();
+  if(bl){ wrap.innerHTML=`<div class="chart-empty">${escapeHtml(bl.msg)}${bl.btn?`<br><button class="btn sm primary" id="histAct" style="margin-top:14px">${bl.btn}</button>`:''}</div>`;
+    const b=$('#histAct'); if(b) b.addEventListener('click',bl.act);
+    $('#histStats').innerHTML=''; if(note) note.textContent=''; return; }
   const range=RANGES.find(r=>r.k===histRange), cutoff=range.d?Date.now()-range.d*86400000:0;
   const pts=seriesPoints().filter(p=>p.t>=cutoff), isVal=histSeries==='value';
   const withCost=isVal&&pts.some(p=>p.c>0);
-  drawChart($('#chartWrap'), pts, {value:isVal, kind:'money', cost:withCost});
+  drawChart(wrap, pts, {value:isVal, kind:'money', cost:withCost});
   renderHistStats(pts, isVal);
-  const note=$('#histNote');
-  if(note) note.textContent = !load(MP_KEY,'') ? 'Ajoute ta clé gold-api.com dans Réglages pour une courbe complète depuis ton premier achat.'
-    : withCost ? 'Ligne pleine : valeur · pointillé : ce que tu as payé.' : '';
+  if(note) note.textContent = withCost ? 'Ligne pleine : valeur au cours du jour · pointillé : ce que tu as payé.' : 'Cours quotidiens · gold-api.com';
 }
 function renderHistStats(pts, isVal){
   const host=$('#histStats');
@@ -1238,7 +1248,7 @@ function renderHistStats(pts, isVal){
 
 function drawChart(host, pts, opts){
   host.innerHTML='';
-  if(pts.length<2){ host.innerHTML='<div class="chart-empty">Pas encore assez d’historique.<br>Les points s’ajoutent chaque jour où l’app récupère les prix.</div>'; return; }
+  if(pts.length<2){ host.innerHTML='<div class="chart-empty">Pas de données sur cette période.</div>'; return; }
   const W=host.clientWidth||330, H=196, L=46,R=12,T=12,B=24;
   const isRatio=opts.kind==='ratio';
   const digits=opts.value?0:(pts[pts.length-1].y<5?3:2);
@@ -1296,14 +1306,12 @@ function renderSettings(){
   sel.value=state.currency;
   const fxAt=state.fx?.at?new Date(state.fx.at*1000).toLocaleDateString('fr-CA'):'—';
   const hs=$('#histStatus');
-  if(hs){ const key=load(MP_KEY,''), n=Object.keys(priceHist.days).length;
-    $('#mpKeyIn').placeholder = key?'•••• clé enregistrée':'colle ta clé ici';
+  if(hs){ const n=Object.keys(priceHist.days).length;
     hs.style.color='';
-    if(!key) hs.textContent='Gratuite sur gold-api.com. Donne une courbe complète depuis ton premier achat.';
-    else if(histSyncing) hs.textContent='Téléchargement de l’historique…';
+    if(histSyncing) hs.textContent='Téléchargement de l’historique…';
     else if(priceHist.err){ hs.textContent='Erreur : '+priceHist.err; hs.style.color='var(--down)'; }
     else if(n){ const fr=Object.values(priceHist.cov).map(c=>c.from).sort()[0]; hs.textContent=`✓ ${n} jours de cours${fr?' depuis le '+fmtDay(fr):''}`; }
-    else hs.textContent='Clé enregistrée.'; }
+    else hs.textContent='Les cours vont se charger.'; }
   $('#aboutLine').innerHTML=`Metals Vault <b style="color:var(--tx)">${APP_VERSION}</b><br>Taux de change : ${fxAt} · Prix : gold-api.com`;
 }
 
@@ -1446,10 +1454,7 @@ $('#delPos').addEventListener('click',()=>{ const id=editId;
 
 function setCurrency(c){ state.currency=c; save(K.cur,c); ['#totalVal','#investedVal'].forEach(s=>$(s).dataset.raw=''); renderAll(); }
 $('#curSelect').addEventListener('change',e=>setCurrency(e.target.value));
-$('#mpKeySave').addEventListener('click',()=>{ const v=$('#mpKeyIn').value.trim(); $('#mpKeyIn').value='';
-  if(!v){ if(load(MP_KEY,'')){ confirmDialog('Retirer la clé ?','L’historique déjà téléchargé est conservé.',()=>{ save(MP_KEY,''); renderSettings(); renderHistory(); }); } return; }
-  if(v!==load(MP_KEY,'')){ save(MP_KEY,v); priceHist.err=''; }
-  toast('Clé enregistrée — téléchargement…','info'); syncPriceHistory(true); });
+$('#histReload').addEventListener('click',()=>syncPriceHistory(true));
 
 let cfCb=null;
 function confirmDialog(title,msg,cb){ $('#cfTitle').textContent=title; $('#cfMsg').textContent=msg; cfCb=cb; openSheet($('#confirmSheet')); }
