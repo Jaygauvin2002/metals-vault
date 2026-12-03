@@ -420,7 +420,7 @@
       </div>
       <h2 class="sec">Cours historiques</h2>
       <div class="card">
-        <div class="set-row" style="border:0;padding-bottom:8px"><div class="mid"><div class="t">Clé MetalpriceAPI</div><div class="d" id="histStatus"></div></div></div>
+        <div class="set-row" style="border:0;padding-bottom:8px"><div class="mid"><div class="t">Clé gold-api.com</div><div class="d" id="histStatus"></div></div></div>
         <div style="display:flex;gap:8px;padding:0 2px 4px">
           <input id="mpKeyIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="colle ta clé ici" style="flex:1;min-width:0;padding:11px 13px;border-radius:12px;background:var(--bg2);border:1px solid var(--line2);color:var(--tx);outline:none;font-size:16px">
           <button class="btn sm" id="mpKeySave">Enregistrer</button>
@@ -545,10 +545,10 @@
 /* ============================================================
    Metals Vault — logique (vanilla JS, fichier unique)
    ============================================================ */
-const APP_VERSION = 'v54';
+const APP_VERSION = 'v55';
 const K = { inv:'mv_investments', snap:'mv_snapshots', last:'mv_lastPrices', fx:'mv_fx', cur:'mv_currency' };
 // Clés dont un changement déclenche une synchro cloud (les snapshots voyagent avec, sans déclencher à chaque prix)
-const SYNC_KEYS = [K.inv, K.cur, 'mv_mpKey'];
+const SYNC_KEYS = [K.inv, K.cur, 'mv_histKey'];
 const COPPER_LB_PER_OZT = 14.5833;
 const METALS = {
   XAU:{ name:'Or', ab:'Au', div:1, c:'#e0b445' },
@@ -1134,43 +1134,46 @@ function renderSeriesSeg(){
   seg.innerHTML=list.map(x=>`<button data-s="${x.k}" class="${x.k===histSeries?'on':''}">${x.lbl}</button>`).join('');
   $$('button',seg).forEach(b=>b.addEventListener('click',()=>{ histSeries=b.dataset.s; renderHistory(); }));
 }
-/* ---- historique des cours : MetalpriceAPI (clé de l'utilisateur, stockée sur l'appareil) ----
-   On télécharge les cours quotidiens (max 365 j par appel), on les garde en cache,
-   puis on recalcule la valeur du portefeuille jour par jour selon les dates d'achat/vente. */
-const HIST_METALS=['XAU','XAG','XPT','XPD'], HIST_KEY='mv_hist', MP_KEY='mv_mpKey';
+/* ---- historique des cours : gold-api.com (clé gratuite de l'utilisateur, stockée sur l'appareil) ----
+   Une requête par métal donne tout l'historique quotidien (10+ ans) ; plan gratuit = 10 requêtes/heure.
+   On garde les cours en cache, puis on recalcule la valeur du portefeuille jour par jour. */
+const HIST_KEY='mv_hist2', MP_KEY='mv_histKey';
 let priceHist=load(HIST_KEY,null);
-if(!priceHist||typeof priceHist.days!=='object') priceHist={days:{},from:'',to:'',at:0,err:''};
+if(!priceHist||typeof priceHist.days!=='object'||typeof priceHist.cov!=='object') priceHist={days:{},cov:{},at:0,err:''};
 let histSyncing=false;
 function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function ymdOf(t){ return ymd(new Date(t)); }
 function parseYmd(x){ const a=String(x).split('-').map(Number); return new Date(a[0],(a[1]||1)-1,a[2]||1,12); }
 function addDays(x,n){ const d=parseYmd(x); d.setDate(d.getDate()+n); return ymd(d); }
+function utcTs(x,endOfDay){ const a=String(x).split('-').map(Number); return Math.floor(Date.UTC(a[0],a[1]-1,a[2],endOfDay?23:0,endOfDay?59:0,endOfDay?59:0)/1000); }
 function firstPurchaseDay(){ let f=''; for(const p of state.investments){ const d=p.date||''; if(/^\d{4}-\d\d-\d\d$/.test(d)&&(!f||d<f)) f=d; } return f; }
-async function mpTimeframe(key,start,end){
-  const u='https://api.metalpriceapi.com/v1/timeframe?api_key='+encodeURIComponent(key)+'&start_date='+start+'&end_date='+end+'&base=USD&currencies='+HIST_METALS.join(',');
-  const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),20000);
+function histMetals(){ const h=METAL_ORDER.filter(m=>state.investments.some(p=>p.metal===m)); return h.length?h:['XAU','XAG']; }
+async function goldHistory(key,m,start,end){
+  const u='https://api.gold-api.com/history?symbol='+m+'&startTimestamp='+utcTs(start)+'&endTimestamp='+utcTs(end,true)+'&groupBy=day&aggregation=avg&orderBy=asc';
+  const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),25000);
   let r, j=null;
-  try{ r=await fetch(u,{cache:'no-store',signal:ctl.signal}); try{ j=await r.json(); }catch(e){} } finally{ clearTimeout(tm); }
-  if(!j||j.success===false||!j.rates) throw new Error((j&&j.error&&(j.error.info||j.error.message))||('HTTP '+(r?r.status:'?')));
-  for(const [day,rt] of Object.entries(j.rates)){ if(!rt) continue; const row={};
-    for(const m of HIST_METALS){ let v=+rt['USD'+m]; if(!(v>0)&&+rt[m]>0) v=1/(+rt[m]); if(v>0) row[m]=v; }
-    if(Object.keys(row).length) priceHist.days[day]=Object.assign(priceHist.days[day]||{},row); }
+  try{ r=await fetch(u,{cache:'no-store',signal:ctl.signal,headers:{'x-api-key':key}}); try{ j=await r.json(); }catch(e){} } finally{ clearTimeout(tm); }
+  if(r&&r.status===429) throw new Error('limite de 10 requêtes/heure atteinte — réessaie plus tard');
+  if(!Array.isArray(j)) throw new Error((j&&(j.error||j.message))||('HTTP '+(r?r.status:'?')));
+  const today=todayStr(), div=METALS[m].div||1;
+  for(const row of j){ const day=String(row.day||'').slice(0,10), v=(+row.avg_price||+row.max_price||0)/div;
+    if(!/^\d{4}-\d\d-\d\d$/.test(day)||day>=today||!(v>0)) continue;
+    (priceHist.days[day]||(priceHist.days[day]={}))[m]=v; }
 }
 async function syncPriceHistory(force){
   const key=load(MP_KEY,''); if(!key||histSyncing||!navigator.onLine) return;
   const today=todayStr(), yest=addDays(today,-1), first=firstPurchaseDay();
-  const floor=addDays(today,-730), want=first?(first<floor?floor:first):addDays(today,-365);
-  const jobs=[];
-  if(!priceHist.from||!priceHist.to) jobs.push([want,yest]);
-  else{ if(want<priceHist.from) jobs.push([want,addDays(priceHist.from,-1)]);
-    if(priceHist.to<yest&&(force||Date.now()-(priceHist.at||0)>6*3600e3)) jobs.push([addDays(priceHist.to,1),yest]); }
+  const floor=addDays(today,-3650), want=first?(first<floor?floor:first):addDays(today,-365);
+  const stale=force||Date.now()-(priceHist.at||0)>6*3600e3, jobs=[];
+  for(const m of histMetals()){ const c=priceHist.cov[m];
+    if(!c) jobs.push([m,want,yest]);
+    else{ if(want<c.from) jobs.push([m,want,addDays(c.from,-1)]);
+      if(c.to<yest&&stale) jobs.push([m,addDays(c.to,1),yest]); } }
   if(!jobs.length) return;
   histSyncing=true; priceHist.err=''; renderSettings();
-  try{ let calls=0;
-    for(const [a,b] of jobs){ let st=a; while(st<=b&&calls<4){ let en=addDays(st,364); if(en>b) en=b; await mpTimeframe(key,st,en); calls++; st=addDays(en,1); } }
-    if(!priceHist.from||want<priceHist.from) priceHist.from=want;
-    priceHist.to=yest;
-  }catch(e){ priceHist.err=String(e&&e.message||e).slice(0,160); }
+  try{ for(const [m,a,b] of jobs.slice(0,8)){ if(a>b) continue; await goldHistory(key,m,a,b);
+      const c=priceHist.cov[m]||(priceHist.cov[m]={from:a,to:b}); if(a<c.from) c.from=a; if(b>c.to) c.to=b; } }
+  catch(e){ priceHist.err=String(e&&e.message||e).slice(0,160); }
   finally{ priceHist.at=Date.now(); save(HIST_KEY,priceHist); histSyncing=false; renderSettings(); renderHistory(); renderSparkValue(); }
 }
 // Quantité et coût détenus par métal à une date donnée
@@ -1213,7 +1216,7 @@ function renderHistory(){
   drawChart($('#chartWrap'), pts, {value:isVal, kind:'money', cost:withCost});
   renderHistStats(pts, isVal);
   const note=$('#histNote');
-  if(note) note.textContent = !load(MP_KEY,'') ? 'Ajoute ta clé MetalpriceAPI dans Réglages pour une courbe complète depuis ton premier achat.'
+  if(note) note.textContent = !load(MP_KEY,'') ? 'Ajoute ta clé gold-api.com dans Réglages pour une courbe complète depuis ton premier achat.'
     : withCost ? 'Ligne pleine : valeur · pointillé : ce que tu as payé.' : '';
 }
 function renderHistStats(pts, isVal){
@@ -1292,10 +1295,10 @@ function renderSettings(){
   if(hs){ const key=load(MP_KEY,''), n=Object.keys(priceHist.days).length;
     $('#mpKeyIn').placeholder = key?'•••• clé enregistrée':'colle ta clé ici';
     hs.style.color='';
-    if(!key) hs.textContent='Gratuite sur metalpriceapi.com. Donne une courbe complète depuis ton premier achat.';
+    if(!key) hs.textContent='Gratuite sur gold-api.com. Donne une courbe complète depuis ton premier achat.';
     else if(histSyncing) hs.textContent='Téléchargement de l’historique…';
     else if(priceHist.err){ hs.textContent='Erreur : '+priceHist.err; hs.style.color='var(--down)'; }
-    else if(n) hs.textContent=`✓ ${n} jours de cours (du ${fmtDay(priceHist.from)} au ${fmtDay(priceHist.to)})`;
+    else if(n){ const fr=Object.values(priceHist.cov).map(c=>c.from).sort()[0]; hs.textContent=`✓ ${n} jours de cours${fr?' depuis le '+fmtDay(fr):''}`; }
     else hs.textContent='Clé enregistrée.'; }
   $('#aboutLine').innerHTML=`Metals Vault <b style="color:var(--tx)">${APP_VERSION}</b><br>Taux de change : ${fxAt} · Prix : gold-api.com`;
 }
@@ -1613,7 +1616,7 @@ function updateSyncBadge(){ const b=$('#syncBadge'); if(!b) return;
 function localStamp(){ return +localStorage.getItem('mv_syncStamp')||0; }
 function markDirty(){ if(applyingRemote) return; try{ localStorage.setItem('mv_syncStamp',String(Date.now())); }catch(e){}
   if(!(supaReady&&supaUser)) return; clearTimeout(syncTimer); syncTimer=setTimeout(pushState,1800); }
-function collectState(){ return { investments:state.investments, snapshots:state.snapshots, currency:state.currency, mpKey:load('mv_mpKey',''), attachments:attachMeta() }; }
+function collectState(){ return { investments:state.investments, snapshots:state.snapshots, currency:state.currency, histKey:load('mv_histKey',''), attachments:attachMeta() }; }
 async function pushState(){ if(!(supaReady&&supaUser)||syncing||applyingRemote) return; syncing=true; setSyncStatus('syncing');
   try{ const stamp=localStamp()||Date.now();
     const {error}=await supa.from('user_state').upsert({user_id:supaUser.id,data:collectState(),updated_at:new Date(stamp).toISOString()},{onConflict:'user_id'});
@@ -1636,7 +1639,7 @@ function applyRemote(d,stamp){
   try{
     if(Array.isArray(d.investments)) state.investments=d.investments;
     if(Array.isArray(d.snapshots)) state.snapshots=d.snapshots;
-    if(typeof d.mpKey==='string'&&d.mpKey) save('mv_mpKey',d.mpKey);
+    if(typeof d.histKey==='string'&&d.histKey) save('mv_histKey',d.histKey);
     if(typeof d.currency==='string'&&CURRENCIES.includes(d.currency)) state.currency=d.currency;
     save(K.inv,state.investments); save(K.snap,state.snapshots); save(K.cur,state.currency);
     try{ localStorage.setItem('mv_syncStamp',String(stamp)); }catch(e){}
